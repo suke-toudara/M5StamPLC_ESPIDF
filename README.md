@@ -5,6 +5,10 @@
 公式 Arduino 版ライブラリ [m5stack/M5StamPLC](https://github.com/m5stack/M5StamPLC) の `M5StamPLC.xxx()` 関数群と、
 できるだけ同じ感覚で使える ESP-IDF (C言語) API `m5stamplc_xxx()` を提供します。
 
+📖 **[Doxygen API リファレンス (GitHub Pages)](https://suke-toudara.github.io/M5StamPLC_ESPIDF/)**
+(main ブランチ更新時に [GitHub Actions](.github/workflows/docs.yml) が自動生成・公開します。
+初回のみリポジトリの Settings > Pages > Source を "GitHub Actions" に設定してください)
+
 ## 目次
 
 - [対応範囲](#対応範囲)
