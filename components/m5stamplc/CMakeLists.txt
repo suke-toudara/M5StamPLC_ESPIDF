@@ -1,0 +1,20 @@
+idf_component_register(
+    SRCS
+        "m5stamplc.c"
+        "m5stamplc_i2c.c"
+        "m5stamplc_ioe_a.c"
+        "m5stamplc_ioe_b.c"
+        "m5stamplc_lm75b.c"
+        "m5stamplc_ina226.c"
+        "m5stamplc_rx8130.c"
+        "m5stamplc_buzzer.c"
+        "m5stamplc_can.c"
+        "m5stamplc_button.c"
+    INCLUDE_DIRS
+        "include"
+    PRIV_INCLUDE_DIRS
+        "."
+    REQUIRES
+        driver
+        esp_timer
+)
