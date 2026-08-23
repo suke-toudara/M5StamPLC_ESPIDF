@@ -1,0 +1,26 @@
+/*
+ * doxygen-custom.css
+ *
+ * M5StamPLC ドキュメント用のマイナー上書き。doxygen-awesome-css の後に
+ * 読み込まれる (Doxyfile の HTML_EXTRA_STYLESHEET の末尾で指定)。
+ *
+ * doxygen-awesome-sidebar-only.css は #projectname を white-space: nowrap
+ * にしており、サイドバー幅 (--side-nav-fixed-width) に収まらない長さの
+ * タイトルだとサイドバーの外へはみ出して見切れてしまう。折り返しを許可して
+ * 常にサイドバー内に収まるようにする。
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+#projectname,
+#projectbrief {
+    white-space: normal !important;
+    overflow-wrap: break-word;
+    line-height: 1.35;
+}
+
+#projectbrief {
+    /* doxygen-awesome.css は projectbrief を最大2行分の高さに制限しているが、
+     * 折り返しを許可すると3行目以降が見えなくなることがあるため撤廃する */
+    max-height: none !important;
+}
