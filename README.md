@@ -15,6 +15,7 @@
 - [必要環境](#必要環境)
 - [使い方](#使い方)
 - [ビルド / 書き込み](#ビルド--書き込み)
+- [PlatformIO で使う](#platformio-で使う)
 - [ピン配置](#ピン配置)
 - [搭載デバイスと I2C アドレス](#搭載デバイスと-i2c-アドレス)
 - [API リファレンス](#api-リファレンス)
@@ -111,6 +112,84 @@ m5stamplc_begin(&config);
 /* 初期化後は内部タスクが自動でレジスタを更新するので追加操作は不要。
  * レジスタマップは #modbus-rtu-スレーブ-rs485 を参照 */
 ```
+
+## PlatformIO で使う
+
+本コンポーネントは Arduino ライブラリではなく **素の ESP-IDF コンポーネント**です。
+PlatformIO で使う場合は `framework = arduino` の `lib_deps` (Library Dependency
+Finder) の対象にはならないので注意してください。`framework = espidf` の
+PlatformIO プロジェクトであれば、PlatformIO は内部で通常の `idf.py`/CMake
+ビルドをそのまま呼び出しているだけなので、素の ESP-IDF と同じ方法で
+コンポーネントを追加できます。
+
+### 方法A: コンポーネントをプロジェクトにコピーする (最も簡単)
+
+PlatformIO の espidf プロジェクトも `platformio.ini` と同じ階層に `components/`
+ディレクトリを置けば自動的にコンポーネントとして認識されます
+(素の `idf.py` プロジェクトと同じ仕組みで、`EXTRA_COMPONENT_DIRS` の追記は不要)。
+
+```
+my-project/
+├── platformio.ini
+├── src/                    # PlatformIO espidf では main/ の代わりに src/
+│   ├── CMakeLists.txt
+│   └── main.c
+└── components/
+    └── m5stamplc/          # このリポジトリの components/m5stamplc をコピー
+```
+
+```ini
+; platformio.ini
+[env:m5stamplc]
+platform  = espressif32
+board     = esp32-s3-devkitc-1   ; StamPLC は ESP32-S3
+framework = espidf
+```
+
+```c
+// src/main.c
+#include "m5stamplc.h"
+
+void app_main(void)
+{
+    m5stamplc_config_t config = M5STAMPLC_CONFIG_DEFAULT();
+    m5stamplc_begin(&config);
+    /* ... */
+}
+```
+
+Modbus RTU スレーブを使う場合は `components/m5stamplc/idf_component.yml` も
+一緒にコピーされるので、初回ビルド時に ESP-IDF Component Manager が
+`espressif/esp-modbus` を自動取得します (PlatformIO も内部で `idf.py` の
+Component Manager をそのまま使うため、追加設定は不要です)。
+
+### 方法B: ESP-IDF Component Manager でこのリポジトリを直接参照する
+
+コンポーネントをコピーせず、常に最新版を取得したい場合は、プロジェクト側の
+`src/idf_component.yml` (無ければ新規作成) に git 依存として追加します
+(`platformio.ini` 自体には依存を書く専用構文は無く、ESP-IDF 標準の
+`idf_component.yml` がそのまま使われる点に注意してください):
+
+```yaml
+# src/idf_component.yml
+dependencies:
+  m5stamplc:
+    git: https://github.com/suke-toudara/M5StamPLC_ESPIDF.git
+    path: components/m5stamplc
+    # version: "main" # 特定のブランチ/タグ/コミットを固定したい場合に指定
+```
+
+この状態で `pio run` (内部で `idf.py build`相当) を実行すると、Component
+Manager が自動的にリポジトリを取得して `managed_components/` 以下に配置します。
+
+### 補足
+
+- `framework = arduino, espidf` (Arduino as ESP-IDF component) の構成でも、
+  ESP-IDF 側のビルド経路は上記と同じなので、方法A/Bどちらも利用できます。
+- 本コンポーネント自体は ESP-IDF v5.2 以降が前提のため、PlatformIO の
+  `platform = espressif32` のバージョンが古い (bundled ESP-IDF が v5.2 未満) 場合は
+  `platform_packages` で新しい `framework-espidf` を指定するか、
+  `platform = espressif32@^6` 以降を使用してください。
 
 ## ピン配置
 
