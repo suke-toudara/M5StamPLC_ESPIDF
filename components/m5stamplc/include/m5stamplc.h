@@ -53,14 +53,21 @@ typedef struct {
     bool enable_can;      /*!< true で CAN (TWAI) を初期化する */
     uint32_t can_baudrate; /*!< CAN ボーレート [bps]。
                                  25000/50000/100000/125000/250000/500000/800000/1000000 のいずれか */
+
+    bool enable_modbus_slave;    /*!< true で Modbus RTU スレーブ (RS485) を初期化する */
+    uint8_t modbus_slave_id;     /*!< Modbus スレーブアドレス (1-247), 既定 1 */
+    uint32_t modbus_baudrate;    /*!< Modbus (RS485) ボーレート [bps], 既定 115200 */
 } m5stamplc_config_t;
 
-/** m5stamplc_config_t の既定値 (CAN 無効, 1Mbps) */
-#define M5STAMPLC_CONFIG_DEFAULT()   \
-    (m5stamplc_config_t)             \
-    {                                \
-        .enable_can   = false,       \
-        .can_baudrate = 1000000,     \
+/** m5stamplc_config_t の既定値 (CAN 無効, Modbus 無効, 1Mbps/115200bps) */
+#define M5STAMPLC_CONFIG_DEFAULT()      \
+    (m5stamplc_config_t)                \
+    {                                   \
+        .enable_can          = false,   \
+        .can_baudrate        = 1000000, \
+        .enable_modbus_slave = false,   \
+        .modbus_slave_id     = 1,       \
+        .modbus_baudrate     = 115200,  \
     }
 
 /** ボタン識別子 (筐体正面の A/B/C ボタン) */
@@ -236,6 +243,32 @@ bool m5stamplc_btn_was_pressed(m5stamplc_btn_t btn);
  * @return true=離された瞬間
  */
 bool m5stamplc_btn_was_released(m5stamplc_btn_t btn);
+
+/* -------------------------------------------------------------------------- */
+/*                          Modbus RTU スレーブ (RS485)                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * @brief Modbus RTU スレーブ (RS485, UART1半二重) レジスタマップ
+ *
+ * `m5stamplc_begin()` の `config.enable_modbus_slave = true` で有効化する。
+ * 有効化すると内部でバックグラウンドタスクが動き、以下のレジスタを
+ * 自動更新/反映する。アプリケーション側からの追加操作は不要。
+ *
+ * Coils (Read/Write):
+ *   - Address 0: PLC リレー ch0 (true/false)
+ *   - Address 1: PLC リレー ch1 (true/false)
+ *   - Address 2: PLC リレー ch2 (true/false)
+ *   - Address 3: PLC リレー ch3 (true/false)
+ *
+ * Input Registers (Read-only):
+ *   - Address 0-7:   PLC 入力 ch0-7 (true/false) - 8 registers
+ *   - Address 8-9:   温度 (FLOAT32, big-endian word order) - 2 registers
+ *   - Address 10-11: 電源バス電圧 (FLOAT32) - 2 registers
+ *   - Address 12-13: IO ソケット出力電流 (FLOAT32) - 2 registers
+ *
+ * FLOAT32 は 2 レジスタ (上位16bit, 下位16bit の順) で表現される。
+ */
 
 #ifdef __cplusplus
 }

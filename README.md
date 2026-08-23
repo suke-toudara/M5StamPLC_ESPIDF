@@ -36,15 +36,18 @@
 | 電源電圧・IO ソケット電流 (INA226)      | ✅       |
 | RTC (RX8130)                            | ✅       |
 | CAN (TWAI)                              | ✅       |
+| Modbus RTU スレーブ (RS485)             | ✅       |
 | LCD 描画 (ST7789, M5GFX 相当)           | ❌ (未対応, [制限事項](#制限事項未対応機能)参照) |
 | micro SD カード                         | ❌ (未対応)|
-| Modbus RTU スレーブ (RS485)             | ❌ (未対応)|
 | M5StamPLC-AC / M5StamPLC-IO 拡張モジュール | ❌ (未対応)|
 
 ## 必要環境
 
 - ESP-IDF **v5.2 以降** (`driver/i2c_master.h` の新 I2C ドライバを使用しているため)
 - ターゲット: `esp32s3`
+- Modbus RTU スレーブを使う場合は [ESP Component Registry](https://components.espressif.com/) の
+  `espressif/esp-modbus` に初回ビルド時にネットワーク経由でアクセスします
+  (`components/m5stamplc/idf_component.yml` で依存宣言済み。`idf.py build` が自動取得)
 
 ## 使い方
 
@@ -94,6 +97,19 @@ config.can_baudrate = 1000000; /* 25000/50000/100000/125000/250000/500000/800000
 m5stamplc_begin(&config);
 
 /* 初期化後は ESP-IDF 標準の twai_transmit()/twai_receive() (driver/twai.h) をそのまま使う */
+```
+
+Modbus RTU スレーブ (RS485) を使う場合も同様に有効化します:
+
+```c
+m5stamplc_config_t config       = M5STAMPLC_CONFIG_DEFAULT();
+config.enable_modbus_slave = true;
+config.modbus_slave_id     = 1;
+config.modbus_baudrate     = 115200;
+m5stamplc_begin(&config);
+
+/* 初期化後は内部タスクが自動でレジスタを更新するので追加操作は不要。
+ * レジスタマップは #modbus-rtu-スレーブ-rs485 を参照 */
 ```
 
 ## ピン配置
@@ -146,11 +162,17 @@ M5StamPLC を初期化する。内部 I2C バス、IO Expander A/B、LM75B、INA
 
 ```c
 typedef struct {
-    bool enable_can;       // true で CAN (TWAI) を初期化する
-    uint32_t can_baudrate; // CAN ボーレート [bps] (既定 1000000)
+    bool enable_can;             // true で CAN (TWAI) を初期化する
+    uint32_t can_baudrate;       // CAN ボーレート [bps] (既定 1000000)
+
+    bool enable_modbus_slave;    // true で Modbus RTU スレーブ (RS485) を初期化する
+    uint8_t modbus_slave_id;     // Modbus スレーブアドレス (1-247), 既定 1
+    uint32_t modbus_baudrate;    // Modbus (RS485) ボーレート [bps], 既定 115200
 } m5stamplc_config_t;
 
-#define M5STAMPLC_CONFIG_DEFAULT() /* enable_can=false, can_baudrate=1000000 */
+#define M5STAMPLC_CONFIG_DEFAULT() /* enable_can=false, can_baudrate=1000000,
+                                       enable_modbus_slave=false, modbus_slave_id=1,
+                                       modbus_baudrate=115200 */
 ```
 
 #### `void m5stamplc_update(void)`
@@ -274,6 +296,33 @@ typedef enum {
 ESP-IDF 標準の `twai_transmit()` / `twai_receive()` (`driver/twai.h`) をそのまま
 使用する (Arduino 版の CAN サンプルと同じ使い方)。
 
+### Modbus RTU スレーブ (RS485)
+
+`m5stamplc_begin()` の `config.enable_modbus_slave = true` で初期化される
+([espressif/esp-modbus](https://github.com/espressif/esp-modbus) を使用, UART1半二重)。
+有効化するとバックグラウンドタスクが自動でレジスタを更新するため、
+アプリケーション側からの追加操作は不要 (Arduino 版と同じレジスタマップ)。
+
+**Coils (Read/Write):**
+
+| Address | 内容                  |
+| :-----: | --------------------- |
+| 0       | PLC リレー ch0 (true/false) |
+| 1       | PLC リレー ch1 (true/false) |
+| 2       | PLC リレー ch2 (true/false) |
+| 3       | PLC リレー ch3 (true/false) |
+
+**Input Registers (Read-only):**
+
+| Address | 内容                                    |
+| :-----: | ---------------------------------------- |
+| 0-7     | PLC 入力 ch0-7 (true/false) - 8 registers |
+| 8-9     | 温度 (FLOAT32) - 2 registers              |
+| 10-11   | 電源バス電圧 (FLOAT32) - 2 registers      |
+| 12-13   | IO ソケット出力電流 (FLOAT32) - 2 registers |
+
+FLOAT32 は上位16bit・下位16bitの順で2レジスタに格納される (big-endian word order)。
+
 ## Arduino 版との対応表
 
 | Arduino 版 (`M5StamPLC.h`)                  | ESP-IDF 版 (本コンポーネント)                        |
@@ -298,6 +347,8 @@ ESP-IDF 標準の `twai_transmit()` / `twai_receive()` (`driver/twai.h`) をそ�
 | `M5StamPLC.BtnA().wasReleased()`             | `m5stamplc_btn_was_released(M5STAMPLC_BTN_A)`          |
 | `config.enableCan` / `config.canBaudRate`    | `m5stamplc_config_t.enable_can` / `.can_baudrate`      |
 | `twai_transmit()` / `twai_receive()`         | 同じ (`driver/twai.h` は元々 ESP-IDF ネイティブ API)    |
+| `config.enableModbusSlave`                   | `m5stamplc_config_t.enable_modbus_slave`               |
+| `config.modbusSlaveId` / `config.modbusBaudRate` | `m5stamplc_config_t.modbus_slave_id` / `.modbus_baudrate` |
 
 ## 制限事項・未対応機能
 
@@ -311,9 +362,6 @@ ESP-IDF 標準の `twai_transmit()` / `twai_receive()` (`driver/twai.h`) をそ�
   (`m5stamplc_set_backlight()`) のみ本コンポーネントで提供済み。
 - **micro SD カード** (`M5STAMPLC_PIN_SD_*`, LCD と SPI バス共有): ESP-IDF 標準の
   `sdspi` ドライバ + `esp_vfs_fat_sdspi_mount()` で追加可能。
-- **Modbus RTU スレーブ** (RS485, `M5STAMPLC_PIN_485_*`): ESP-IDF 公式コンポーネント
-  [esp-modbus](https://github.com/espressif/esp-modbus) (`mbcontroller`) をそのまま
-  利用可能 (Arduino 版もこれと同じ ESP-IDF ネイティブ API を使用している)。
 - **M5StamPLC-AC / M5StamPLC-IO 拡張モジュール**: それぞれ PI4IOE5V6408 (AC, 外部
   I2C) / 専用 I2C デバイス (IO) を追加で扱う別モジュール。本コンポーネントの
   `m5stamplc_i2c_*` 内部ヘルパーを流用して同様のドライバを追加できます。
@@ -333,3 +381,4 @@ MIT License ([LICENSE](LICENSE) を参照)。
 - [jarzebski/Arduino-INA226](https://github.com/jarzebski/Arduino-INA226) (INA226 校正計算)
 - [ARMmbed/LM75B](https://github.com/ARMmbed/LM75B) (LM75B 温度変換)
 - [alexreinert/piVCCU (rtc-rx8130.c)](https://github.com/alexreinert/piVCCU/blob/master/kernel/rtc-rx8130.c) (RX8130 レジスタマップ)
+- [espressif/esp-modbus](https://github.com/espressif/esp-modbus) (Modbus RTU スレーブ実装)

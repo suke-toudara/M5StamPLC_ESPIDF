@@ -7,6 +7,7 @@
 #include "m5stamplc_rx8130.h"
 #include "m5stamplc_buzzer.h"
 #include "m5stamplc_can.h"
+#include "m5stamplc_modbus.h"
 #include "m5stamplc_button.h"
 #include "esp_log.h"
 
@@ -54,6 +55,12 @@ esp_err_t m5stamplc_begin(const m5stamplc_config_t *config)
     if (cfg.enable_can) {
         if (m5stamplc_can_init(cfg.can_baudrate) != ESP_OK) {
             ESP_LOGE(TAG, "CAN (TWAI) init failed");
+        }
+    }
+
+    if (cfg.enable_modbus_slave) {
+        if (m5stamplc_modbus_init(cfg.modbus_slave_id, cfg.modbus_baudrate) != ESP_OK) {
+            ESP_LOGE(TAG, "Modbus RTU slave init failed");
         }
     }
 

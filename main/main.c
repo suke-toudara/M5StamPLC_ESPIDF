@@ -23,6 +23,12 @@ void app_main(void)
      * config.can_baudrate = 1000000;
      */
 
+    /* Modbus RTU スレーブ (RS485) を使う場合は以下を有効化する
+     * config.enable_modbus_slave = true;
+     * config.modbus_slave_id     = 1;
+     * config.modbus_baudrate     = 115200;
+     */
+
     esp_err_t err = m5stamplc_begin(&config);
     if (err != ESP_OK) {
         printf("[%s] m5stamplc_begin failed: %s\n", TAG, esp_err_to_name(err));
