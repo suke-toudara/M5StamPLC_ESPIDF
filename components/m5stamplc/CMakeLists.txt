@@ -9,6 +9,7 @@ idf_component_register(
         "m5stamplc_rx8130.c"
         "m5stamplc_buzzer.c"
         "m5stamplc_can.c"
+        "m5stamplc_modbus.c"
         "m5stamplc_button.c"
     INCLUDE_DIRS
         "include"
@@ -17,4 +18,5 @@ idf_component_register(
     REQUIRES
         driver
         esp_timer
+        esp-modbus
 )
